@@ -1,0 +1,27 @@
+// firebase-config.js - Firebase Configuration
+// ============================================
+
+// TODO: Replace with your Firebase project configuration
+// Get this from Firebase Console > Project Settings > Your Apps > SDK setup and configuration
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB17jGVExMkZ7yirsdqUzH_T3gBREuARqg",
+    authDomain: "sound-engine-recognition.firebaseapp.com",
+    projectId: "sound-engine-recognition",
+    storageBucket: "sound-engine-recognition.firebasestorage.app",
+    messagingSenderId: "925114833953",
+    appId: "1:925114833953:web:9548ffffe9a3a9f1a7d760",
+    measurementId: "G-NP1H5BBYBN"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+
+// Initialize Firebase Authentication
+const auth = firebase.auth();
+
+// Export for use in other files
+window.firebaseAuth = auth;
+window.firebaseConfig = firebaseConfig;
+
+console.log("✅ Firebase initialized successfully");

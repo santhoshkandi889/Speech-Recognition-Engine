@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo - Sound Recognition Engine</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+    }
+    
+    .upload-area {
+      border: 2px dashed #cbd5e0;
+      border-radius: 1rem;
+      padding: 2rem;
+      text-align: center;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .upload-area:hover {
+      border-color: #4f46e5;
+      background-color: #f8faff;
+    }
+    
+    .waveform {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 40px;
+      gap: 3px;
+    }
+    
+    .waveform span {
+      display: block;
+      height: 20px;
+      width: 4px;
+      background: linear-gradient(to top, #4f46e5, #7c3aed);
+      border-radius: 2px;
+      animation: wave 1.2s infinite ease-in-out;
+    }
+    
+    .waveform span:nth-child(2) { animation-delay: 0.1s; }
+    .waveform span:nth-child(3) { animation-delay: 0.2s; }
+    .waveform span:nth-child(4) { animation-delay: 0.3s; }
+    .waveform span:nth-child(5) { animation-delay: 0.4s; }
+    
+    @keyframes wave {
+      0%, 100% { transform: scaleY(0.5); }
+      50% { transform: scaleY(1.5); }
+    }
+    
+    .animate-fade-in {
+      animation: fadeIn 0.5s ease-in-out;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .result-item {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      transition: all 0.3s ease;
+    }
+    
+    .result-item:hover {
+      background: rgba(255, 255, 255, 0.15);
+      transform: translateY(-2px);
+    }
+    
+    .progress-bar {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(to right, #10b981, #34d399);
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .spinner {
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      width: 20px;
+      height: 20px;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+
+  <!-- Navbar -->
+  <header class="fixed w-full top-0 z-50 bg-white bg-opacity-95 backdrop-blur-sm shadow-md">
+    <nav class="container mx-auto px-6 py-4">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+          <div class="w-10 h-10 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">Sound Engine AI</h1>
+        </div>
+        
+        <div class="hidden md:flex items-center space-x-8">
+          <a href="#" class="text-gray-700 hover:text-indigo-600 font-medium transition-colors">Home</a>
+          <a href="#" class="text-gray-700 hover:text-indigo-600 font-medium transition-colors">About</a>
+          <a href="#" class="text-indigo-600 font-medium">Demo</a>
+          <a href="#" class="text-gray-700 hover:text-indigo-600 font-medium transition-colors">Contact</a>
+          <span id="welcome-msg" class="hidden text-sm text-gray-600 font-medium"></span>
+          <button id="auth-open-btn" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-2 rounded-full hover:shadow-lg transform hover:scale-105 transition-all duration-200">
+            Get Started
+          </button>
+          <button id="logout-btn" class="hidden bg-red-500 text-white px-6 py-2 rounded-full hover:bg-red-600 transition-all">
+            Logout
+          </button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Login Required Message -->
+  <div id="login-required" class="hidden pt-32 pb-20 px-6">
+    <div class="container mx-auto max-w-4xl text-center">
+      <div class="bg-white rounded-3xl shadow-2xl p-12">
+        <div class="w-24 h-24 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+          <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+          </svg>
+        </div>
+        <h2 class="text-4xl font-bold text-gray-900 mb-4">Authentication Required</h2>
+        <p class="text-xl text-gray-600 mb-8">Please sign in to access the Sound Recognition demo</p>
+        <button onclick="document.getElementById('auth-open-btn').click()" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-8 py-4 rounded-full font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200">
+          Sign In / Sign Up
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Section (Protected Content) -->
+  <section id="demo-content" class="pt-32 pb-20 px-6">
+    <div class="container mx-auto max-w-7xl">
+      
+      <!-- Header with Tabs -->
+      <div class="text-center mb-12">
+        <h2 class="text-5xl font-bold text-gray-900 mb-4">AI-Powered Audio Analysis</h2>
+        <p class="text-xl text-gray-600 mb-8">Choose between sound classification or voice identification</p>
+        
+        <!-- Tab Switcher -->
+        <div class="inline-flex bg-white rounded-full p-2 shadow-lg">
+          <button id="tab-sound" class="px-8 py-3 rounded-full font-semibold transition-all bg-gradient-to-r from-indigo-600 to-purple-600 text-white">
+            🔊 Sound Classification
+          </button>
+          <button id="tab-voice" class="px-8 py-3 rounded-full font-semibold transition-all text-gray-600 hover:text-gray-900">
+            🎙️ Voice Identification
+          </button>
+        </div>
+      </div>
+
+      <!-- Sound Classification Tab -->
+      <div id="content-sound" class="tab-content">
+        <div class="grid lg:grid-cols-2 gap-8 mb-8">
+          
+          <!-- Upload Section -->
+          <div class="bg-white rounded-3xl shadow-xl p-8">
+            <div class="flex items-center space-x-3 mb-6">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-bold text-gray-900">Upload Audio</h3>
+            </div>
+
+            <div id="upload-area-sound" class="upload-area mb-6">
+              <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+              </svg>
+              <p class="text-gray-600 font-medium mb-2">Drop your audio file here</p>
+              <p class="text-sm text-gray-500 mb-4">or click to browse</p>
+              <input type="file" id="audio-file-sound" accept="audio/*" class="hidden">
+              <button onclick="document.getElementById('audio-file-sound').click()" class="bg-indigo-600 text-white px-6 py-2 rounded-full hover:bg-indigo-700 transition-all">
+                Choose File
+              </button>
+            </div>
+
+            <div id="file-info-sound" class="hidden mb-6 p-4 bg-indigo-50 rounded-xl">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                  <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                  </svg>
+                  <div>
+                    <p id="file-name-sound" class="font-semibold text-gray-900"></p>
+                    <p id="file-size-sound" class="text-sm text-gray-600"></p>
+                  </div>
+                </div>
+                <button onclick="clearFileSound()" class="text-red-500 hover:text-red-700">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button id="classify-btn" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <span>Classify Sound</span>
+            </button>
+          </div>
+
+          <!-- Record Section -->
+          <div class="bg-white rounded-3xl shadow-xl p-8">
+            <div class="flex items-center space-x-3 mb-6">
+              <div class="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-500 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-bold text-gray-900">Record Live</h3>
+            </div>
+
+            <div class="text-center mb-6">
+              <div id="recording-indicator-sound" class="hidden mx-auto w-32 h-32 relative mb-6">
+                <div class="absolute inset-0 bg-red-500 rounded-full animate-ping opacity-75"></div>
+                <div class="relative w-32 h-32 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center">
+                  <svg class="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 01-14 0v-2a1 1 0 011-1h1a1 1 0 011 1v2a5 5 0 0010 0v-2a1 1 0 011-1h1a1 1 0 011 1z"></path>
+                  </svg>
+                </div>
+              </div>
+
+              <div id="idle-indicator-sound" class="mx-auto w-32 h-32 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mb-6">
+                <svg class="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                </svg>
+              </div>
+
+              <div id="waveform-sound" class="hidden waveform mb-6">
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+
+              <p id="recording-time-sound" class="hidden text-2xl font-bold text-red-600 mb-4">00:00</p>
+            </div>
+
+            <div class="space-y-3">
+              <button id="start-record-sound" class="w-full bg-gradient-to-r from-red-500 to-pink-500 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="8"></circle>
+                </svg>
+                <span>Start Recording</span>
+              </button>
+
+              <button id="stop-record-sound" class="hidden w-full bg-gradient-to-r from-gray-600 to-gray-700 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                  <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                </svg>
+                <span>Stop Recording</span>
+              </button>
+            </div>
+
+            <audio id="playback-sound" controls class="hidden w-full mt-6 rounded-xl"></audio>
+          </div>
+        </div>
+
+        <!-- Sound Results -->
+        <div id="result-section-sound" class="hidden animate-fade-in">
+          <div class="bg-gradient-to-br from-indigo-600 to-purple-600 rounded-3xl shadow-2xl p-8 text-white">
+            <div class="flex items-center justify-between mb-6">
+              <h3 class="text-3xl font-bold">Analysis Results</h3>
+              <div class="flex items-center space-x-2 bg-white bg-opacity-20 px-4 py-2 rounded-full">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>Classification Complete</span>
+              </div>
+            </div>
+            
+            <div class="mb-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-medium">Confidence Score</span>
+                <span id="confidence-score" class="font-bold">0%</span>
+              </div>
+              <div class="progress-bar">
+                <div id="confidence-progress" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            
+            <div id="sound-results" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Voice Identification Tab -->
+      <div id="content-voice" class="tab-content hidden">
+        <div class="grid lg:grid-cols-2 gap-8 mb-8">
+          
+          <!-- Enroll Voice -->
+          <div class="bg-white rounded-3xl shadow-xl p-8">
+            <div class="flex items-center space-x-3 mb-6">
+              <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z"></path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-bold text-gray-900">Enroll New Voice</h3>
+            </div>
+            
+            <div class="mb-6">
+              <label for="enroll-name" class="block text-sm font-medium text-gray-700 mb-2">Speaker Name</label>
+              <input type="text" id="enroll-name" placeholder="Enter name" 
+                    class="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+            </div>
+
+            <!-- Tab selector for Upload or Record -->
+            <div class="flex mb-4 bg-gray-100 rounded-lg p-1">
+              <button id="enroll-upload-tab" class="flex-1 py-2 px-4 rounded-md font-medium transition-all bg-white shadow-sm text-green-600">
+                📁 Upload
+              </button>
+              <button id="enroll-record-tab" class="flex-1 py-2 px-4 rounded-md font-medium transition-all text-gray-600">
+                🎙️ Record
+              </button>
+            </div>
+
+            <!-- Upload Section -->
+            <div id="enroll-upload-section">
+              <div id="upload-area-voice" class="upload-area mb-6">
+                <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                </svg>
+                <p class="text-gray-600 font-medium mb-2">Upload voice sample</p>
+                <p class="text-sm text-gray-500 mb-4">or click to browse</p>
+                <input type="file" id="audio-file-enroll" accept="audio/*" class="hidden">
+                <button onclick="document.getElementById('audio-file-enroll').click()" class="bg-green-600 text-white px-6 py-2 rounded-full hover:bg-green-700 transition-all">
+                  Choose File
+                </button>
+              </div>
+
+              <div id="enroll-file-info" class="hidden mb-6 p-4 bg-green-50 rounded-xl">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-3">
+                    <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                    </svg>
+                    <div>
+                      <p id="file-name-enroll" class="font-semibold text-gray-900"></p>
+                      <p id="file-size-enroll" class="text-sm text-gray-600"></p>
+                    </div>
+                  </div>
+                  <button onclick="clearFileEnroll()" class="text-red-500 hover:text-red-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Record Section -->
+            <div id="enroll-record-section" class="hidden">
+              <div class="text-center mb-6">
+                <div id="recording-indicator-enroll" class="hidden mx-auto w-24 h-24 relative mb-4">
+                  <div class="absolute inset-0 bg-green-500 rounded-full animate-ping opacity-75"></div>
+                  <div class="relative w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center">
+                    <svg class="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                      <path d="M19 10v2a7 7 0 01-14 0v-2a1 1 0 011-1h1a1 1 0 011 1v2a5 5 0 0010 0v-2a1 1 0 011-1h1a1 1 0 011 1z"></path>
+                    </svg>
+                  </div>
+                </div>
+
+                <div id="idle-indicator-enroll" class="mx-auto w-24 h-24 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mb-4">
+                  <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                  </svg>
+                </div>
+
+                <div id="waveform-enroll" class="hidden waveform mb-4">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+
+                <p id="recording-time-enroll" class="hidden text-xl font-bold text-green-600 mb-4">00:00</p>
+              </div>
+
+              <div class="space-y-3 mb-6">
+                <button id="start-record-enroll" class="w-full bg-gradient-to-r from-green-500 to-emerald-500 text-white py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="8"></circle>
+                  </svg>
+                  <span>Start Recording</span>
+                </button>
+
+                <button id="stop-record-enroll" class="hidden w-full bg-gradient-to-r from-gray-600 to-gray-700 text-white py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                  </svg>
+                  <span>Stop Recording</span>
+                </button>
+              </div>
+
+              <audio id="playback-enroll" controls class="hidden w-full rounded-xl mb-6"></audio>
+            </div>
+
+            <button id="enroll-btn" class="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+              </svg>
+              <span>Enroll Voice</span>
+            </button>
+          </div>
+
+          <!-- Identify Voice -->
+          <div class="bg-white rounded-3xl shadow-xl p-8">
+            <div class="flex items-center space-x-3 mb-6">
+              <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+              </div>
+              <h3 class="text-2xl font-bold text-gray-900">Identify Voice</h3>
+            </div>
+
+            <!-- Tab selector for Upload or Record -->
+            <div class="flex mb-4 bg-gray-100 rounded-lg p-1">
+              <button id="identify-upload-tab" class="flex-1 py-2 px-4 rounded-md font-medium transition-all bg-white shadow-sm text-purple-600">
+                📁 Upload
+              </button>
+              <button id="identify-record-tab" class="flex-1 py-2 px-4 rounded-md font-medium transition-all text-gray-600">
+                🎙️ Record
+              </button>
+            </div>
+
+            <!-- Upload Section -->
+            <div id="identify-upload-section">
+              <div id="upload-area-identify" class="upload-area mb-6">
+                <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                </svg>
+                <p class="text-gray-600 font-medium mb-2">Upload voice sample to identify</p>
+                <p class="text-sm text-gray-500 mb-4">or click to browse</p>
+                <input type="file" id="audio-file-identify" accept="audio/*" class="hidden">
+                <button onclick="document.getElementById('audio-file-identify').click()" class="bg-purple-600 text-white px-6 py-2 rounded-full hover:bg-purple-700 transition-all">
+                  Choose File
+                </button>
+              </div>
+
+              <div id="identify-file-info" class="hidden mb-6 p-4 bg-purple-50 rounded-xl">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-3">
+                    <svg class="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                    </svg>
+                    <div>
+                      <p id="file-name-identify" class="font-semibold text-gray-900"></p>
+                      <p id="file-size-identify" class="text-sm text-gray-600"></p>
+                    </div>
+                  </div>
+                  <button onclick="clearFileIdentify()" class="text-red-500 hover:text-red-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Record Section -->
+            <div id="identify-record-section" class="hidden">
+              <div class="text-center mb-6">
+                <div id="recording-indicator-identify" class="hidden mx-auto w-24 h-24 relative mb-4">
+                  <div class="absolute inset-0 bg-purple-500 rounded-full animate-ping opacity-75"></div>
+                  <div class="relative w-24 h-24 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                    <svg class="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                      <path d="M19 10v2a7 7 0 01-14 0v-2a1 1 0 011-1h1a1 1 0 011 1v2a5 5 0 0010 0v-2a1 1 0 011-1h1a1 1 0 011 1z"></path>
+                    </svg>
+                  </div>
+                </div>
+
+                <div id="idle-indicator-identify" class="mx-auto w-24 h-24 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mb-4">
+                  <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                  </svg>
+                </div>
+
+                <div id="waveform-identify" class="hidden waveform mb-4">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+
+                <p id="recording-time-identify" class="hidden text-xl font-bold text-purple-600 mb-4">00:00</p>
+              </div>
+
+              <div class="space-y-3 mb-6">
+                <button id="start-record-identify" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="8"></circle>
+                  </svg>
+                  <span>Start Recording</span>
+                </button>
+
+                <button id="stop-record-identify" class="hidden w-full bg-gradient-to-r from-gray-600 to-gray-700 text-white py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                  </svg>
+                  <span>Stop Recording</span>
+                </button>
+              </div>
+
+              <audio id="playback-identify" controls class="hidden w-full rounded-xl mb-6"></audio>
+            </div>
+
+            <button id="identify-btn" class="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-200 flex items-center justify-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+              <span>Identify Voice</span>
+            </button>
+            
+            <div id="identify-result" class="mt-6 p-4 bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl hidden">
+              <h4 class="font-bold text-gray-900 mb-2">Identification Result</h4>
+              <p id="identified-speaker" class="text-lg font-semibold text-purple-600"></p>
+              <p class="text-sm text-gray-600">Confidence: <span id="identification-confidence" class="font-semibold"></span></p>
+            </div>
+          </div>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+              <span>Identify Voice</span>
+            </button>
+            
+            <div id="identify-result" class="mt-6 p-4 bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl hidden">
+              <h4 class="font-bold text-gray-900 mb-2">Identification Result</h4>
+              <p id="identified-speaker" class="text-lg font-semibold text-purple-600"></p>
+              <p class="text-sm text-gray-600">Confidence: <span id="identification-confidence" class="font-semibold"></span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Enrolled Voices List -->
+        <div class="bg-white rounded-3xl shadow-xl p-8">
+          <h3 class="text-2xl font-bold text-gray-900 mb-6">Enrolled Voices</h3>
+          <div id="voice-list" class="space-y-4"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-60 z-50 hidden backdrop-blur-sm">
+    <div class="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md relative transform transition-all">
+      <button id="auth-close-btn" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+      <h3 id="auth-heading" class="text-3xl font-bold mb-2 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">Welcome Back</h3>
+      <p class="text-gray-600 mb-6">Sign in to access Sound Recognition</p>
+      <form id="auth-form" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+          <input id="auth-email" type="email" placeholder="you@example.com" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+          <input id="auth-password" type="password" placeholder="••••••••" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" required>
+        </div>
+        <button id="auth-submit" type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-3 rounded-xl font-semibold hover:shadow-lg transform hover:scale-105 transition-all duration-200">
+          Sign In
+        </button>
+      </form>
+      <p id="auth-error" class="hidden text-red-500 text-sm mt-4 p-3 bg-red-50 rounded-lg"></p>
+      <p class="text-sm text-gray-600 text-center mt-6">
+        <span id="auth-toggle-text">Don't have an account?</span>
+        <button id="auth-toggle-btn" type="button" class="text-indigo-600 font-semibold hover:text-indigo-700 ml-1">Sign Up</button>
+      </p>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  
+  <!-- Your Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="auth.js"></script>
+
+  <script>
+    const BACKEND = "http://127.0.0.1:5001";
+
+    // ============================================
+    // UTILITY FUNCTIONS
+    // ============================================
+    function formatFileSize(bytes) {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function audioBufferToWav(buffer) {
+      let numOfChan = buffer.numberOfChannels,
+          length = buffer.length * numOfChan * 2 + 44,
+          bufferArr = new ArrayBuffer(length),
+          view = new DataView(bufferArr),
+          channels = [],
+          sample,
+          offset = 0,
+          pos = 0;
+
+      function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+      function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+
+      setUint32(0x46464952);
+      setUint32(length - 8);
+      setUint32(0x45564157);
+      setUint32(0x20746d66);
+      setUint32(16);
+      setUint16(1);
+      setUint16(numOfChan);
+      setUint32(buffer.sampleRate);
+      setUint32(buffer.sampleRate * 2 * numOfChan);
+      setUint16(numOfChan * 2);
+      setUint16(16);
+      setUint32(0x61746164);
+      setUint32(length - pos - 4);
+
+      for (let i = 0; i < numOfChan; i++)
+        channels.push(buffer.getChannelData(i));
+
+      while (pos < length) {
+        for (let i = 0; i < numOfChan; i++) {
+          sample = Math.max(-1, Math.min(1, channels[i][offset]));
+          view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+          pos += 2;
+        }
+        offset++;
+      }
+
+      return bufferArr;
+    }
+
+    // ============================================
+    // TAB SWITCHING
+    // ============================================
+    document.getElementById('tab-sound').addEventListener('click', function() {
+      document.getElementById('content-sound').classList.remove('hidden');
+      document.getElementById('content-voice').classList.add('hidden');
+      this.classList.add('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white');
+      this.classList.remove('text-gray-600');
+      document.getElementById('tab-voice').classList.remove('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white');
+      document.getElementById('tab-voice').classList.add('text-gray-600');
+    });
+
+    document.getElementById('tab-voice').addEventListener('click', function() {
+      document.getElementById('content-voice').classList.remove('hidden');
+      document.getElementById('content-sound').classList.add('hidden');
+      this.classList.add('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white');
+      this.classList.remove('text-gray-600');
+      document.getElementById('tab-sound').classList.remove('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white');
+      document.getElementById('tab-sound').classList.add('text-gray-600');
+      
+      loadEnrolledVoices();
+    });
+
+    // ============================================
+    // SOUND CLASSIFICATION
+    // ============================================
+    const fileInputSound = document.getElementById('audio-file-sound');
+    const classifyBtn = document.getElementById('classify-btn');
+
+    fileInputSound.addEventListener('change', function(e) {
+      if (e.target.files.length > 0) {
+        const file = e.target.files[0];
+        document.getElementById('file-name-sound').textContent = file.name;
+        document.getElementById('file-size-sound').textContent = formatFileSize(file.size);
+        document.getElementById('file-info-sound').classList.remove('hidden');
+      }
+    });
+
+    function clearFileSound() {
+      fileInputSound.value = '';
+      document.getElementById('file-info-sound').classList.add('hidden');
+    }
+
+    classifyBtn.addEventListener('click', async function() {
+      if (!fileInputSound.files[0]) {
+        alert('Please select an audio file first');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInputSound.files[0]);
+
+      this.innerHTML = '<div class="spinner"></div><span>Analyzing...</span>';
+      this.disabled = true;
+
+      try {
+        const response = await fetch(`${BACKEND}/predict`, {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+        
+        if (data.error) {
+          if (data.error.includes('Sound classification model not loaded')) {
+            alert('⚠️ Sound Classification Model Missing\n\nThe model file is not found. Please:\n\n1. Train the model by running: python train_model.py\n2. Or place the trained model in the "audio_classification" folder\n3. Restart the server\n\nNote: Voice Recognition will still work!');
+          } else {
+            alert('Error: ' + data.error);
+          }
+          return;
+        }
+
+        displaySoundResults(data);
+      } catch (error) {
+        console.error('Error:', error);
+        alert('⚠️ Connection Error\n\nCannot connect to backend server.\n\nMake sure:\n1. Backend server is running: python server.py\n2. Server is accessible at: ' + BACKEND);
+      } finally {
+        this.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span>Classify Sound</span>';
+        this.disabled = false;
+      }
+    });
+
+    function displaySoundResults(data) {
+      document.getElementById('result-section-sound').classList.remove('hidden');
+      
+      const confidence = (data.confidence * 100).toFixed(1);
+      document.getElementById('confidence-score').textContent = confidence + '%';
+      document.getElementById('confidence-progress').style.width = confidence + '%';
+
+      const resultsContainer = document.getElementById('sound-results');
+      resultsContainer.innerHTML = '';
+
+      if (data.all) {
+        const sortedResults = Object.entries(data.all)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5);
+
+        sortedResults.forEach(([label, score]) => {
+          const percentage = (score * 100).toFixed(1);
+          const resultItem = document.createElement('div');
+          resultItem.className = 'result-item';
+          resultItem.innerHTML = `
+            <div class="flex justify-between items-center mb-2">
+              <span class="font-medium capitalize">${label.replace(/_/g, ' ')}</span>
+              <span class="font-bold">${percentage}%</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${percentage}%"></div>
+            </div>
+          `;
+          resultsContainer.appendChild(resultItem);
+        });
+      }
+
+      document.getElementById('result-section-sound').scrollIntoView({ 
+        behavior: 'smooth', 
+        block: 'nearest' 
+      });
+    }
+
+    // Recording for sound classification
+    let mediaRecorderSound, audioChunksSound = [];
+    let recordingIntervalSound, recordingSecondsSound = 0;
+
+    document.getElementById('start-record-sound').addEventListener('click', async function() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderSound = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        audioChunksSound = [];
+        recordingSecondsSound = 0;
+
+        mediaRecorderSound.ondataavailable = e => audioChunksSound.push(e.data);
+        
+        mediaRecorderSound.onstop = async () => {
+          const blob = new Blob(audioChunksSound, { type: 'audio/webm' });
+          const arrayBuffer = await blob.arrayBuffer();
+          const audioContext = new AudioContext();
+          const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+          const wavBuffer = audioBufferToWav(audioBuffer);
+          const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+          
+          document.getElementById('playback-sound').src = URL.createObjectURL(wavBlob);
+          document.getElementById('playback-sound').classList.remove('hidden');
+          
+          const file = new File([wavBlob], 'recorded.wav', { type: 'audio/wav' });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInputSound.files = dt.files;
+          
+          document.getElementById('file-name-sound').textContent = 'recorded.wav';
+          document.getElementById('file-size-sound').textContent = formatFileSize(wavBlob.size);
+          document.getElementById('file-info-sound').classList.remove('hidden');
+        };
+
+        mediaRecorderSound.start();
+        
+        document.getElementById('recording-indicator-sound').classList.remove('hidden');
+        document.getElementById('idle-indicator-sound').classList.add('hidden');
+        document.getElementById('waveform-sound').classList.remove('hidden');
+        document.getElementById('recording-time-sound').classList.remove('hidden');
+        document.getElementById('start-record-sound').classList.add('hidden');
+        document.getElementById('stop-record-sound').classList.remove('hidden');
+
+        recordingIntervalSound = setInterval(() => {
+          recordingSecondsSound++;
+          const minutes = Math.floor(recordingSecondsSound / 60);
+          const seconds = recordingSecondsSound % 60;
+          document.getElementById('recording-time-sound').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+      } catch (error) {
+        alert('Microphone access denied or not available');
+        console.error(error);
+      }
+    });
+
+    document.getElementById('stop-record-sound').addEventListener('click', function() {
+      if (mediaRecorderSound && mediaRecorderSound.state === 'recording') {
+        mediaRecorderSound.stop();
+        clearInterval(recordingIntervalSound);
+        
+        document.getElementById('recording-indicator-sound').classList.add('hidden');
+        document.getElementById('idle-indicator-sound').classList.remove('hidden');
+        document.getElementById('waveform-sound').classList.add('hidden');
+        document.getElementById('start-record-sound').classList.remove('hidden');
+        document.getElementById('stop-record-sound').classList.add('hidden');
+      }
+    });
+
+    // ============================================
+    // VOICE ENROLLMENT - TAB SWITCHING
+    // ============================================
+    document.getElementById('enroll-upload-tab').addEventListener('click', function() {
+      document.getElementById('enroll-upload-section').classList.remove('hidden');
+      document.getElementById('enroll-record-section').classList.add('hidden');
+      this.classList.add('bg-white', 'shadow-sm', 'text-green-600');
+      this.classList.remove('text-gray-600');
+      document.getElementById('enroll-record-tab').classList.remove('bg-white', 'shadow-sm', 'text-green-600');
+      document.getElementById('enroll-record-tab').classList.add('text-gray-600');
+    });
+
+    document.getElementById('enroll-record-tab').addEventListener('click', function() {
+      document.getElementById('enroll-record-section').classList.remove('hidden');
+      document.getElementById('enroll-upload-section').classList.add('hidden');
+      this.classList.add('bg-white', 'shadow-sm', 'text-green-600');
+      this.classList.remove('text-gray-600');
+      document.getElementById('enroll-upload-tab').classList.remove('bg-white', 'shadow-sm', 'text-green-600');
+      document.getElementById('enroll-upload-tab').classList.add('text-gray-600');
+    });
+
+    // ============================================
+    // VOICE ENROLLMENT - RECORDING
+    // ============================================
+    let mediaRecorderEnroll, audioChunksEnroll = [];
+    let recordingIntervalEnroll, recordingSecondsEnroll = 0;
+
+    document.getElementById('start-record-enroll').addEventListener('click', async function() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderEnroll = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        audioChunksEnroll = [];
+        recordingSecondsEnroll = 0;
+
+        mediaRecorderEnroll.ondataavailable = e => audioChunksEnroll.push(e.data);
+        
+        mediaRecorderEnroll.onstop = async () => {
+          const blob = new Blob(audioChunksEnroll, { type: 'audio/webm' });
+          const arrayBuffer = await blob.arrayBuffer();
+          const audioContext = new AudioContext();
+          const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+          const wavBuffer = audioBufferToWav(audioBuffer);
+          const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+          
+          document.getElementById('playback-enroll').src = URL.createObjectURL(wavBlob);
+          document.getElementById('playback-enroll').classList.remove('hidden');
+          
+          const file = new File([wavBlob], 'enrolled_voice.wav', { type: 'audio/wav' });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInputEnroll.files = dt.files;
+          
+          document.getElementById('file-name-enroll').textContent = 'enrolled_voice.wav';
+          document.getElementById('file-size-enroll').textContent = formatFileSize(wavBlob.size);
+          document.getElementById('enroll-file-info').classList.remove('hidden');
+          
+          showAlert('success', 'Recording Complete', 'Voice recorded successfully. You can now enroll it.');
+        };
+
+        mediaRecorderEnroll.start();
+        
+        document.getElementById('recording-indicator-enroll').classList.remove('hidden');
+        document.getElementById('idle-indicator-enroll').classList.add('hidden');
+        document.getElementById('waveform-enroll').classList.remove('hidden');
+        document.getElementById('recording-time-enroll').classList.remove('hidden');
+        document.getElementById('start-record-enroll').classList.add('hidden');
+        document.getElementById('stop-record-enroll').classList.remove('hidden');
+
+        recordingIntervalEnroll = setInterval(() => {
+          recordingSecondsEnroll++;
+          const minutes = Math.floor(recordingSecondsEnroll / 60);
+          const seconds = recordingSecondsEnroll % 60;
+          document.getElementById('recording-time-enroll').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+      } catch (error) {
+        showAlert('error', 'Microphone Access Denied', 'Please allow microphone access to record audio');
+        console.error(error);
+      }
+    });
+
+    document.getElementById('stop-record-enroll').addEventListener('click', function() {
+      if (mediaRecorderEnroll && mediaRecorderEnroll.state === 'recording') {
+        mediaRecorderEnroll.stop();
+        mediaRecorderEnroll.stream.getTracks().forEach(track => track.stop());
+        clearInterval(recordingIntervalEnroll);
+        
+        document.getElementById('recording-indicator-enroll').classList.add('hidden');
+        document.getElementById('idle-indicator-enroll').classList.remove('hidden');
+        document.getElementById('waveform-enroll').classList.add('hidden');
+        document.getElementById('start-record-enroll').classList.remove('hidden');
+        document.getElementById('stop-record-enroll').classList.add('hidden');
+      }
+    });
+
+    // ============================================
+    // VOICE IDENTIFICATION - TAB SWITCHING
+    // ============================================
+    document.getElementById('identify-upload-tab').addEventListener('click', function() {
+      document.getElementById('identify-upload-section').classList.remove('hidden');
+      document.getElementById('identify-record-section').classList.add('hidden');
+      this.classList.add('bg-white', 'shadow-sm', 'text-purple-600');
+      this.classList.remove('text-gray-600');
+      document.getElementById('identify-record-tab').classList.remove('bg-white', 'shadow-sm', 'text-purple-600');
+      document.getElementById('identify-record-tab').classList.add('text-gray-600');
+    });
+
+    document.getElementById('identify-record-tab').addEventListener('click', function() {
+      document.getElementById('identify-record-section').classList.remove('hidden');
+      document.getElementById('identify-upload-section').classList.add('hidden');
+      this.classList.add('bg-white', 'shadow-sm', 'text-purple-600');
+      this.classList.remove('text-gray-600');
+      document.getElementById('identify-upload-tab').classList.remove('bg-white', 'shadow-sm', 'text-purple-600');
+      document.getElementById('identify-upload-tab').classList.add('text-gray-600');
+    });
+
+    // ============================================
+    // VOICE IDENTIFICATION - RECORDING
+    // ============================================
+    let mediaRecorderIdentify, audioChunksIdentify = [];
+    let recordingIntervalIdentify, recordingSecondsIdentify = 0;
+
+    document.getElementById('start-record-identify').addEventListener('click', async function() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderIdentify = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        audioChunksIdentify = [];
+        recordingSecondsIdentify = 0;
+
+        mediaRecorderIdentify.ondataavailable = e => audioChunksIdentify.push(e.data);
+        
+        mediaRecorderIdentify.onstop = async () => {
+          const blob = new Blob(audioChunksIdentify, { type: 'audio/webm' });
+          const arrayBuffer = await blob.arrayBuffer();
+          const audioContext = new AudioContext();
+          const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+          const wavBuffer = audioBufferToWav(audioBuffer);
+          const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+          
+          document.getElementById('playback-identify').src = URL.createObjectURL(wavBlob);
+          document.getElementById('playback-identify').classList.remove('hidden');
+          
+          const file = new File([wavBlob], 'voice_to_identify.wav', { type: 'audio/wav' });
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInputIdentify.files = dt.files;
+          
+          document.getElementById('file-name-identify').textContent = 'voice_to_identify.wav';
+          document.getElementById('file-size-identify').textContent = formatFileSize(wavBlob.size);
+          document.getElementById('identify-file-info').classList.remove('hidden');
+          
+          showAlert('success', 'Recording Complete', 'Voice recorded successfully. You can now identify it.');
+        };
+
+        mediaRecorderIdentify.start();
+        
+        document.getElementById('recording-indicator-identify').classList.remove('hidden');
+        document.getElementById('idle-indicator-identify').classList.add('hidden');
+        document.getElementById('waveform-identify').classList.remove('hidden');
+        document.getElementById('recording-time-identify').classList.remove('hidden');
+        document.getElementById('start-record-identify').classList.add('hidden');
+        document.getElementById('stop-record-identify').classList.remove('hidden');
+
+        recordingIntervalIdentify = setInterval(() => {
+          recordingSecondsIdentify++;
+          const minutes = Math.floor(recordingSecondsIdentify / 60);
+          const seconds = recordingSecondsIdentify % 60;
+          document.getElementById('recording-time-identify').textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+      } catch (error) {
+        showAlert('error', 'Microphone Access Denied', 'Please allow microphone access to record audio');
+        console.error(error);
+      }
+    });
+
+    document.getElementById('stop-record-identify').addEventListener('click', function() {
+      if (mediaRecorderIdentify && mediaRecorderIdentify.state === 'recording') {
+        mediaRecorderIdentify.stop();
+        mediaRecorderIdentify.stream.getTracks().forEach(track => track.stop());
+        clearInterval(recordingIntervalIdentify);
+        
+        document.getElementById('recording-indicator-identify').classList.add('hidden');
+        document.getElementById('idle-indicator-identify').classList.remove('hidden');
+        document.getElementById('waveform-identify').classList.add('hidden');
+        document.getElementById('start-record-identify').classList.remove('hidden');
+        document.getElementById('stop-record-identify').classList.add('hidden');
+      }
+    });
+
+    // ============================================
+    // VOICE ENROLLMENT
+    // ============================================
+    const fileInputEnroll = document.getElementById('audio-file-enroll');
+    const enrollNameInput = document.getElementById('enroll-name');
+    const enrollBtn = document.getElementById('enroll-btn');
+
+    fileInputEnroll.addEventListener('change', function(e) {
+      if (e.target.files.length > 0) {
+        const file = e.target.files[0];
+        document.getElementById('file-name-enroll').textContent = file.name;
+        document.getElementById('file-size-enroll').textContent = formatFileSize(file.size);
+        document.getElementById('enroll-file-info').classList.remove('hidden');
+      }
+    });
+
+    function clearFileEnroll() {
+      fileInputEnroll.value = '';
+      document.getElementById('enroll-file-info').classList.add('hidden');
+    }
+
+    enrollBtn.addEventListener('click', async function() {
+      const name = enrollNameInput.value.trim();
+      
+      if (!name) {
+        alert('Please enter a name');
+        return;
+      }
+      
+      if (!fileInputEnroll.files[0]) {
+        alert('Please upload or record a voice sample');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInputEnroll.files[0]);
+      formData.append('name', name);
+
+      this.innerHTML = '<div class="spinner"></div><span>Enrolling...</span>';
+      this.disabled = true;
+
+      try {
+        const response = await fetch(`${BACKEND}/enroll`, {
+          method: 'POST',
+          body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+          alert(`✅ Voice enrolled successfully for ${name}!`);
+          enrollNameInput.value = '';
+          fileInputEnroll.value = '';
+          document.getElementById('enroll-file-info').classList.add('hidden');
+          loadEnrolledVoices();
+        } else {
+          alert(`Error: ${data.error || 'Enrollment failed'}`);
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error: Make sure the backend server is running on port 5001');
+      } finally {
+        this.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg><span>Enroll Voice</span>';
+        this.disabled = false;
+      }
+    });
+
+    // ============================================
+    // VOICE IDENTIFICATION
+    // ============================================
+    const fileInputIdentify = document.getElementById('audio-file-identify');
+    const identifyBtn = document.getElementById('identify-btn');
+
+    fileInputIdentify.addEventListener('change', function(e) {
+      if (e.target.files.length > 0) {
+        const file = e.target.files[0];
+        document.getElementById('file-name-identify').textContent = file.name;
+        document.getElementById('file-size-identify').textContent = formatFileSize(file.size);
+        document.getElementById('identify-file-info').classList.remove('hidden');
+      }
+    });
+
+    function clearFileIdentify() {
+      fileInputIdentify.value = '';
+      document.getElementById('identify-file-info').classList.add('hidden');
+    }
+
+    identifyBtn.addEventListener('click', async function() {
+      if (!fileInputIdentify.files[0]) {
+        alert('Please upload or record a voice sample');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInputIdentify.files[0]);
+
+      this.innerHTML = '<div class="spinner"></div><span>Identifying...</span>';
+      this.disabled = true;
+
+      try {
+        const response = await fetch(`${BACKEND}/identify`, {
+          method: 'POST',
+          body: formData
+        });
+        
+        const data = await response.json();
+        displayVoiceResults(data);
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error: Make sure the backend server is running and voices are enrolled');
+      } finally {
+        this.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg><span>Identify Voice</span>';
+        this.disabled = false;
+      }
+    });
+
+    function displayVoiceResults(data) {
+      const resultDiv = document.getElementById('identify-result');
+      resultDiv.classList.remove('hidden');
+      
+      if (data.status === 'unknown') {
+        document.getElementById('identified-speaker').textContent = 'Unknown Speaker';
+        document.getElementById('identification-confidence').textContent = 
+          ((data.confidence || 0) * 100).toFixed(1) + '%';
+        resultDiv.classList.remove('from-purple-100', 'to-pink-100');
+        resultDiv.classList.add('from-red-100', 'to-orange-100');
+      } else {
+        document.getElementById('identified-speaker').textContent = data.identified_as || 'Unknown';
+        document.getElementById('identification-confidence').textContent = 
+          ((data.confidence || 0) * 100).toFixed(1) + '%';
+        resultDiv.classList.remove('from-red-100', 'to-orange-100');
+        resultDiv.classList.add('from-purple-100', 'to-pink-100');
+      }
+
+      resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // ============================================
+    // ENROLLED VOICES LIST
+    // ============================================
+    async function loadEnrolledVoices() {
+      try {
+        const response = await fetch(`${BACKEND}/voices`);
+        const data = await response.json();
+        
+        const voiceList = document.getElementById('voice-list');
+        voiceList.innerHTML = '';
+        
+        if (data.enrolled_names && data.enrolled_names.length > 0) {
+          data.enrolled_names.forEach(name => {
+            const voiceItem = document.createElement('div');
+            voiceItem.className = 'flex justify-between items-center p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl hover:shadow-md transition-all';
+            voiceItem.innerHTML = `
+              <div class="flex items-center space-x-3">
+                <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-full flex items-center justify-center">
+                  <span class="text-white font-bold text-lg">${name.charAt(0).toUpperCase()}</span>
+                </div>
+                <div>
+                  <p class="font-semibold text-gray-900">${name}</p>
+                  <p class="text-sm text-gray-600">Enrolled voice</p>
+                </div>
+              </div>
+              <button onclick="deleteVoice('${name}')" class="text-red-500 hover:text-red-700 transition-colors p-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+              </button>
+            `;
+            voiceList.appendChild(voiceItem);
+          });
+        } else {
+          voiceList.innerHTML = `
+            <div class="text-center py-8 text-gray-500">
+              No voices enrolled yet. Add your first voice above.
+            </div>
+          `;
+        }
+      } catch (error) {
+        console.error('Error loading voices:', error);
+      }
+    }
+
+    async function deleteVoice(name) {
+      if (!confirm(`Are you sure you want to delete ${name}'s voice?`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`${BACKEND}/voices/${name}`, {
+          method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+          alert(`✅ Voice deleted: ${name}`);
+          loadEnrolledVoices();
+        } else {
+          alert(`Error: ${data.error || 'Deletion failed'}`);
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Error deleting voice');
+      }
+    }
+
+    // Load enrolled voices on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      loadEnrolledVoices();
+    });
+  </script>
+</body>
+</html>

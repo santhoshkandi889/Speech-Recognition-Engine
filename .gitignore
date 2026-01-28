@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+
+# ML models (DO NOT push)
+*.pkl
+*.h5
+*.pt
+*.bin
+
+# Data
+data/
+
+# Logs & env
+.env
+*.log
+
+# OS files
+.DS_Store
